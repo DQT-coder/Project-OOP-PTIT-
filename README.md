@@ -1,0 +1,1 @@
+There are 3 users types: Admin, Lecturer, Students. Admin can create and delete accounts. Lecturers can create courses, assign exercises and score submissions. Students can join courses, do exercises and submit. This app can handle two exceptions: invalid scores and expired exercises
