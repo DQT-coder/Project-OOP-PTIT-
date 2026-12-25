@@ -1,0 +1,5 @@
+public class testPushing {
+    public static void Main(String[] args) {
+        System.out.println("This file is created for testing pushing on GitHub.");
+    }
+}
