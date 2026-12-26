@@ -13,7 +13,7 @@ public class AssignmentFactory {
         String id = "ASN-0" + (counter++);
         Date now = new Date();
         if (now.after(dueDate)) {
-            throw new InvalidDueDateException("Bạn không thể đặt hạn bài tập là ngày hôm qua!");
+            throw new InvalidDueDateException("Bạn không thể đặt hạn bài tập là ngày một ngày đã qua!");
         }
         if (type.equalsIgnoreCase("QUIZ")) {
             QuizAssignment quiz = new QuizAssignment(id, title, dueDate);
