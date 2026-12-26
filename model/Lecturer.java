@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+import exception.InvalidDueDateException;
 import exception.InvalidScoreException;
 import pattern.LessonFactory;
 import pattern.AssignmentFactory;
@@ -36,7 +37,8 @@ public class Lecturer extends User {
         System.out.println("[Lecturer] Mở danh sách bài nộp để chấm điểm.");
     }
 
-    // Các phương thức Overloading thực thi nghiệp vụ với Collections, Factory và Exception
+    // Các phương thức Overloading thực thi nghiệp vụ với Collections, Factory và
+    // Exception
     public Course createCourse(String courseId, String title) {
         Course newCourse = new Course(courseId, title);
         newCourse.setStatus(CourseStatus.OPEN);
@@ -52,7 +54,8 @@ public class Lecturer extends User {
         }
     }
 
-    public Assignment createAssignment(Course course, String type, String title, Date dueDate) {
+    public Assignment createAssignment(Course course, String type, String title, Date dueDate)
+            throws InvalidDueDateException {
         Assignment assignment = AssignmentFactory.createAssignment(type, title, dueDate);
         if (assignment != null) {
             course.addAssignment(assignment);
@@ -60,15 +63,15 @@ public class Lecturer extends User {
         return assignment;
     }
 
-    public void gradeSubmission(Course course, Submission submission, double score, String feedback) throws InvalidScoreException {
+    public void gradeSubmission(Course course, Submission submission, double score, String feedback)
+            throws InvalidScoreException {
         submission.setScore(score);
         submission.setFeedback(feedback);
         // Kích hoạt Observer gửi thông báo điểm mới tới sinh viên
         course.getNotificationSubject().notifyObservers(
-            "Giảng viên " + getFullName() + " đã chấm điểm bài tập '" +
-            submission.getAssignment().getTitle() + "' của SV " +
-            submission.getStudent().getFullName() + " -> Điểm: " + score
-        );
+                "Giảng viên " + getFullName() + " đã chấm điểm bài tập '" +
+                        submission.getAssignment().getTitle() + "' của SV " +
+                        submission.getStudent().getFullName() + " -> Điểm: " + score);
     }
 
     public List<Course> getListAssignedCourses() {
@@ -80,4 +83,3 @@ public class Lecturer extends User {
         System.out.println("=== CỔNG GIẢNG VIÊN: " + getFullName() + " (Khoa: " + department + ") ===");
     }
 }
-

@@ -3,14 +3,18 @@ package pattern;
 import model.Assignment;
 import model.EssayAssignment;
 import model.QuizAssignment;
-
 import java.util.Date;
+import exception.InvalidDueDateException;
 
 public class AssignmentFactory {
     private static int counter = 1;
 
-    public static Assignment createAssignment(String type, String title, Date dueDate) {
+    public static Assignment createAssignment(String type, String title, Date dueDate) throws InvalidDueDateException {
         String id = "ASN-0" + (counter++);
+        Date now = new Date();
+        if (now.after(dueDate)) {
+            throw new InvalidDueDateException("Bạn không thể đặt hạn bài tập là ngày hôm qua!");
+        }
         if (type.equalsIgnoreCase("QUIZ")) {
             QuizAssignment quiz = new QuizAssignment(id, title, dueDate);
             // quiz.addQuestion("Câu 1: Đâu không phải là 1 trong 4 tính chất của OOP? (A.
