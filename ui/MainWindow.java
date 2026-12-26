@@ -455,7 +455,7 @@ public class MainWindow {
                 JOptionPane.showMessageDialog(mainFrame, "Số ngày hạn nộp phải là một số nguyên!", "Lỗi định dạng",
                         JOptionPane.ERROR_MESSAGE);
             } catch (InvalidDueDateException ex) {
-                JOptionPane.showMessageDialog(mainFrame, "Bạn không thể để hạn bài tập là một ngày đã qua");
+                JOptionPane.showMessageDialog(mainFrame, "Bạn không thể để hạn bài tập là một ngày đã qua!");
             }
         });
 
