@@ -3,7 +3,6 @@ package model;
 import java.util.ArrayList;
 import java.util.List;
 import pattern.NotificationSubject;
-//import pattern.NotificationObserver;
 
 public class Course {
     private String courseId;

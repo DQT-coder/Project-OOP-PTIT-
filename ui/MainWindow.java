@@ -58,7 +58,7 @@ public class MainWindow {
     }
 
     public void initComponents() {
-        mainFrame = new JFrame("Hệ thống Quản lý Khóa học Trực tuyến (LMS) - Nhóm 8");
+        mainFrame = new JFrame("Hệ thống Quản lý Khóa học Trực tuyến (LMS)");
         mainFrame.setSize(1200, 760);
         mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         mainFrame.setLocationRelativeTo(null);
@@ -189,7 +189,6 @@ public class MainWindow {
 
         User matched = null;
         for (User u : dataManager.getUsers()) {
-            // Đổi u.getPassword() nếu class User của bạn đặt tên hàm kiểm tra khác
             if (u.getUsername().equalsIgnoreCase(username) && u.getPassword().equals(password)) {
                 matched = u;
                 break;

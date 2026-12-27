@@ -14,17 +14,27 @@ public abstract class Lesson {
     public abstract void renderContent();
 
     public abstract String getLessonType();
+
     public abstract String getResourceInfo();
-    public String getLessonId() { return lessonId; }
-    public String getTitle() { return title; }
-    public int getDuration() { return duration; }
+
+    public String getLessonId() {
+        return lessonId;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public int getDuration() {
+        return duration;
+    }
 
     public String getLessonDetails() {
-        return "[" + lessonId + "] " + title + " (" + duration + " phút)";
+        String resource = getResourceInfo();
+        String base = "[" + lessonId + "] " + title + " (" + duration + " phút)";
+        if (resource == null || resource.isBlank()) {
+            return base;
+        }
+        return base + " - Nội dung/URL: " + resource.trim();
     }
 }
-
-
-
-
-

@@ -1,23 +1,25 @@
 package model;
 
 public class InteractiveLesson extends Lesson {
-    private String scormUrl;
+    private String url;
 
-    public InteractiveLesson(String lessonId, String title, int duration, String scormUrl) {
+    public InteractiveLesson(String lessonId, String title, int duration, String url) {
         super(lessonId, title, duration);
-        this.scormUrl = scormUrl;
+        this.url = url;
     }
 
     @Override
     public void renderContent() {
-        System.out.println("Đang tải học liệu tương tác SCORM tại: " + scormUrl);
+        System.out.println("Đang tải học liệu tương tác SCORM tại: " + url);
     }
+
     @Override
     public String getLessonType() {
         return "INTERACTIVE";
     }
+
     @Override
     public String getResourceInfo() {
-        return scormUrl;
+        return url;
     }
 }
