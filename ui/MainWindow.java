@@ -4,7 +4,9 @@ import exception.*;
 import java.awt.*;
 import java.util.Date;
 import javax.swing.*;
+import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import javax.swing.border.TitledBorder;
 import javax.swing.table.DefaultTableModel;
 import model.*;
@@ -13,16 +15,26 @@ import service.LMSDataManager;
 public class MainWindow {
     private CardLayout cardLayout;
     private JFrame mainFrame;
+    private JPanel topBar;
     private JPanel contentPanel;
     private JLabel headerUserLabel;
 
     private LMSDataManager dataManager;
+    private User loggedInUser;
 
-    // Hộp chọn chuyển đổi model.User nhanh trên thanh Top Bar
-    private JComboBox<User> userSwitchCombo;
-    private boolean isUpdatingUserCombo = false;
+    // Bảng màu đồng bộ cho dễ nhìn
+    private static final Color PRIMARY_COLOR = new Color(31, 78, 121);
+    private static final Color PRIMARY_BTN = new Color(46, 117, 182);
+    private static final Color SUCCESS_BTN = new Color(34, 139, 34);
+    private static final Color DANGER_BTN = new Color(192, 0, 0);
+    private static final Color BG_LIGHT = new Color(245, 247, 250);
 
-    // Thành phần UI của model.Admin
+    // Thành phần màn hình Đăng nhập
+    private JTextField txtLoginUser;
+    private JPasswordField txtLoginPass;
+    private JLabel lblLoginError;
+
+    // Thành phần UI của Admin
     private DefaultTableModel userTableModel;
     private JTable userTable;
     private JTextArea logTextArea;
@@ -43,7 +55,6 @@ public class MainWindow {
     public MainWindow() {
         this.dataManager = LMSDataManager.getInstance();
         initComponents();
-        refreshAllViews();
     }
 
     public void initComponents() {
@@ -51,120 +62,196 @@ public class MainWindow {
         mainFrame.setSize(1200, 760);
         mainFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         mainFrame.setLocationRelativeTo(null);
-        mainFrame.setLayout(new BorderLayout(10, 10));
+        mainFrame.setLayout(new BorderLayout(0, 0));
 
-        // 1. Thanh điều hướng trên cùng (Top Navigation Bar)
-        JPanel topBar = new JPanel(new BorderLayout());
-        topBar.setBackground(new Color(31, 78, 121));
-        topBar.setBorder(new EmptyBorder(10, 15, 10, 15));
+        // 1. Thanh điều hướng trên cùng (Chỉ hiện sau khi đăng nhập)
+        topBar = new JPanel(new BorderLayout());
+        topBar.setBackground(PRIMARY_COLOR);
+        topBar.setBorder(new EmptyBorder(12, 20, 12, 20));
 
-        headerUserLabel = new JLabel("CỔNG THÔNG TIN ĐÀO TẠO TRỰC TUYẾN - LMS NHÓM 8");
+        headerUserLabel = new JLabel("CỔNG THÔNG TIN ĐÀO TẠO TRỰC TUYẾN - LMS");
         headerUserLabel.setForeground(Color.WHITE);
         headerUserLabel.setFont(new Font("Arial", Font.BOLD, 15));
         topBar.add(headerUserLabel, BorderLayout.WEST);
 
-        JPanel navButtonsPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        navButtonsPanel.setOpaque(false);
+        JButton btnLogout = createStyledButton("Đăng xuất", DANGER_BTN);
+        btnLogout.addActionListener(e -> handleLogout());
+        topBar.add(btnLogout, BorderLayout.EAST);
 
-        // Hộp chọn Đổi model.User
-        JLabel lblSwitch = new JLabel("Đổi User:");
-        lblSwitch.setForeground(Color.WHITE);
-        lblSwitch.setFont(new Font("Arial", Font.BOLD, 12));
-
-        userSwitchCombo = new JComboBox<>();
-        userSwitchCombo.setPreferredSize(new Dimension(240, 28));
-        userSwitchCombo.addActionListener(e -> {
-            if (isUpdatingUserCombo)
-                return;
-            User selected = (User) userSwitchCombo.getSelectedItem();
-            if (selected == null)
-                return;
-
-            if (selected instanceof Admin) {
-                dataManager.setCurrentAdmin((Admin) selected);
-                renderUserHeader(selected);
-                switchPanel("ADMIN_PORTAL");
-            } else if (selected instanceof Lecturer) {
-                dataManager.setCurrentLecturer((Lecturer) selected);
-                renderUserHeader(selected);
-                switchPanel("LECTURER_PORTAL");
-            } else if (selected instanceof Student) {
-                dataManager.setCurrentStudent((Student) selected);
-                renderUserHeader(selected);
-                switchPanel("STUDENT_PORTAL");
-            }
-        });
-
-        JButton btnAdmin = createNavButton("1. Cổng Admin");
-        JButton btnLecturer = createNavButton("2. Cổng Giảng viên");
-        JButton btnStudent = createNavButton("3. Cổng Sinh viên");
-
-        btnAdmin.addActionListener(e -> {
-            if (dataManager.getCurrentAdmin() != null)
-                renderUserHeader(dataManager.getCurrentAdmin());
-            switchPanel("ADMIN_PORTAL");
-        });
-        btnLecturer.addActionListener(e -> {
-            if (dataManager.getCurrentLecturer() == null) {
-                JOptionPane.showMessageDialog(mainFrame, "Hiện không có tài khoản Giảng viên nào trong hệ thống!");
-                return;
-            }
-            renderUserHeader(dataManager.getCurrentLecturer());
-            switchPanel("LECTURER_PORTAL");
-        });
-        btnStudent.addActionListener(e -> {
-            if (dataManager.getCurrentStudent() == null) {
-                JOptionPane.showMessageDialog(mainFrame, "Hiện không có tài khoản Sinh viên nào trong hệ thống!");
-                return;
-            }
-            renderUserHeader(dataManager.getCurrentStudent());
-            switchPanel("STUDENT_PORTAL");
-        });
-
-        navButtonsPanel.add(lblSwitch);
-        navButtonsPanel.add(userSwitchCombo);
-        navButtonsPanel.add(btnAdmin);
-        navButtonsPanel.add(btnLecturer);
-        navButtonsPanel.add(btnStudent);
-        topBar.add(navButtonsPanel, BorderLayout.EAST);
-
+        topBar.setVisible(false);
         mainFrame.add(topBar, BorderLayout.NORTH);
 
         // 2. Khu vực chính dùng CardLayout
         cardLayout = new CardLayout();
         contentPanel = new JPanel(cardLayout);
-        contentPanel.setBorder(new EmptyBorder(5, 10, 10, 10));
+        contentPanel.setBackground(BG_LIGHT);
 
+        contentPanel.add(createLoginPanel(), "LOGIN_PORTAL");
         contentPanel.add(createAdminPanel(), "ADMIN_PORTAL");
         contentPanel.add(createLecturerPanel(), "LECTURER_PORTAL");
         contentPanel.add(createStudentPanel(), "STUDENT_PORTAL");
 
         mainFrame.add(contentPanel, BorderLayout.CENTER);
 
-        renderUserHeader(dataManager.getCurrentAdmin());
-        switchPanel("ADMIN_PORTAL");
-    }
-
-    public void switchPanel(String panelName) {
-        refreshAllViews();
-        cardLayout.show(contentPanel, panelName);
-    }
-
-    public void renderUserHeader(User user) {
-        if (user == null)
-            return;
-        headerUserLabel.setText("Đang đăng nhập: " + user.getFullName() + " - " + user.getRole());
-        user.displayDashboard();
+        // Mở app mặc định vào màn hình Đăng nhập
+        cardLayout.show(contentPanel, "LOGIN_PORTAL");
     }
 
     public void showWindow() {
         mainFrame.setVisible(true);
     }
 
-    // ==================== MÀN HÌNH 1: CỔNG ADMIN (THÊM / XÓA / PHÂN QUYỀN)
-    // ====================
+    // ==================== MÀN HÌNH 0: ĐĂNG NHẬP ====================
+    private JPanel createLoginPanel() {
+        JPanel wrapper = new JPanel(new GridBagLayout());
+        wrapper.setBackground(BG_LIGHT);
+
+        JPanel card = new JPanel();
+        card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
+        card.setBackground(Color.WHITE);
+        card.setBorder(new CompoundBorder(
+                new LineBorder(new Color(210, 218, 226), 1, true),
+                new EmptyBorder(32, 38, 32, 38)));
+        card.setPreferredSize(new Dimension(420, 390));
+
+        JLabel title = new JLabel("LMS ĐĂNG NHẬP");
+        title.setFont(new Font("Arial", Font.BOLD, 22));
+        title.setForeground(PRIMARY_COLOR);
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JLabel subtitle = new JLabel("Hệ thống Quản lý Khóa học Trực tuyến");
+        subtitle.setFont(new Font("Arial", Font.PLAIN, 13));
+        subtitle.setForeground(new Color(100, 110, 120));
+        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JPanel formPanel = new JPanel(new GridLayout(4, 1, 6, 8));
+        formPanel.setBackground(Color.WHITE);
+        formPanel.setMaximumSize(new Dimension(340, 145));
+
+        JLabel lblUser = new JLabel("Tên đăng nhập (Username):");
+        lblUser.setFont(new Font("Arial", Font.BOLD, 12));
+        txtLoginUser = new JTextField();
+        txtLoginUser.setFont(new Font("Arial", Font.PLAIN, 14));
+
+        JLabel lblPass = new JLabel("Mật khẩu (Password):");
+        lblPass.setFont(new Font("Arial", Font.BOLD, 12));
+        txtLoginPass = new JPasswordField();
+        txtLoginPass.setFont(new Font("Arial", Font.PLAIN, 14));
+
+        // Nhấn Enter ở ô mật khẩu để đăng nhập nhanh
+        txtLoginPass.addActionListener(e -> handleLogin());
+
+        formPanel.add(lblUser);
+        formPanel.add(txtLoginUser);
+        formPanel.add(lblPass);
+        formPanel.add(txtLoginPass);
+
+        lblLoginError = new JLabel(" ");
+        lblLoginError.setFont(new Font("Arial", Font.PLAIN, 12));
+        lblLoginError.setForeground(DANGER_BTN);
+        lblLoginError.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JButton btnLogin = createStyledButton("Đăng nhập", PRIMARY_BTN);
+        btnLogin.setFont(new Font("Arial", Font.BOLD, 14));
+        btnLogin.setMaximumSize(new Dimension(340, 40));
+        btnLogin.setAlignmentX(Component.CENTER_ALIGNMENT);
+        btnLogin.addActionListener(e -> handleLogin());
+
+        JLabel lblTip = new JLabel("Mẹo: Mật khẩu mặc định khi Admin tạo mới là 123456");
+        lblTip.setFont(new Font("Arial", Font.ITALIC, 11));
+        lblTip.setForeground(Color.GRAY);
+        lblTip.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        card.add(title);
+        card.add(Box.createVerticalStrut(6));
+        card.add(subtitle);
+        card.add(Box.createVerticalStrut(24));
+        card.add(formPanel);
+        card.add(Box.createVerticalStrut(10));
+        card.add(lblLoginError);
+        card.add(Box.createVerticalStrut(10));
+        card.add(btnLogin);
+        card.add(Box.createVerticalStrut(18));
+        card.add(lblTip);
+
+        wrapper.add(card);
+        return wrapper;
+    }
+
+    private void handleLogin() {
+        String username = txtLoginUser.getText().trim();
+        String password = new String(txtLoginPass.getPassword()).trim();
+
+        if (username.isEmpty() || password.isEmpty()) {
+            lblLoginError.setText("Vui lòng nhập đầy đủ username và mật khẩu!");
+            return;
+        }
+
+        User matched = null;
+        for (User u : dataManager.getUsers()) {
+            // Đổi u.getPassword() nếu class User của bạn đặt tên hàm kiểm tra khác
+            if (u.getUsername().equalsIgnoreCase(username) && u.getPassword().equals(password)) {
+                matched = u;
+                break;
+            }
+        }
+
+        if (matched == null) {
+            lblLoginError.setText("Sai tên đăng nhập hoặc mật khẩu!");
+            return;
+        }
+
+        loggedInUser = matched;
+        lblLoginError.setText(" ");
+        txtLoginPass.setText("");
+
+        // Xóa session cũ trước khi gán session mới
+        dataManager.setCurrentAdmin(null);
+        dataManager.setCurrentLecturer(null);
+        dataManager.setCurrentStudent(null);
+
+        String targetPortal;
+        if (matched instanceof Admin) {
+            dataManager.setCurrentAdmin((Admin) matched);
+            targetPortal = "ADMIN_PORTAL";
+        } else if (matched instanceof Lecturer) {
+            dataManager.setCurrentLecturer((Lecturer) matched);
+            targetPortal = "LECTURER_PORTAL";
+        } else {
+            dataManager.setCurrentStudent((Student) matched);
+            targetPortal = "STUDENT_PORTAL";
+        }
+
+        renderUserHeader(matched);
+        topBar.setVisible(true);
+        refreshAllViews();
+        cardLayout.show(contentPanel, targetPortal);
+    }
+
+    private void handleLogout() {
+        loggedInUser = null;
+        dataManager.setCurrentAdmin(null);
+        dataManager.setCurrentLecturer(null);
+        dataManager.setCurrentStudent(null);
+
+        topBar.setVisible(false);
+        txtLoginUser.setText("");
+        txtLoginPass.setText("");
+        lblLoginError.setText(" ");
+        cardLayout.show(contentPanel, "LOGIN_PORTAL");
+    }
+
+    public void renderUserHeader(User user) {
+        if (user == null)
+            return;
+        headerUserLabel.setText("Đang đăng nhập: " + user.getFullName() + " (" + user.getRole() + ")");
+        user.displayDashboard();
+    }
+
+    // ==================== MÀN HÌNH 1: CỔNG ADMIN ====================
     private JPanel createAdminPanel() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(new EmptyBorder(10, 12, 12, 12));
 
         userTableModel = new DefaultTableModel(new Object[] { "Mã User", "Username", "Họ và Tên", "Email", "Vai trò" },
                 0) {
@@ -175,6 +262,7 @@ public class MainWindow {
         };
         userTable = new JTable(userTableModel);
         userTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        userTable.setRowHeight(24);
         JScrollPane tableScroll = new JScrollPane(userTable);
         tableScroll.setBorder(new TitledBorder("Danh sách Tài khoản Hệ thống"));
 
@@ -189,21 +277,8 @@ public class MainWindow {
         JTextField txtEmail = new JTextField(13);
         JComboBox<String> roleCombo = new JComboBox<>(new String[] { "STUDENT", "LECTURER", "ADMIN" });
 
-        JButton btnAddUser = new JButton("Thêm Tài khoản");
-        btnAddUser.setFont(new Font("Arial", Font.BOLD, 12));
-        btnAddUser.setBackground(new Color(46, 117, 182));
-        btnAddUser.setForeground(Color.WHITE);
-        btnAddUser.setOpaque(true);
-        btnAddUser.setContentAreaFilled(true);
-        btnAddUser.setBorderPainted(false);
-
-        JButton btnDeleteUser = new JButton("Xóa Tài khoản");
-        btnDeleteUser.setFont(new Font("Arial", Font.BOLD, 12));
-        btnDeleteUser.setBackground(new Color(192, 0, 0));
-        btnDeleteUser.setForeground(Color.WHITE);
-        btnDeleteUser.setOpaque(true);
-        btnDeleteUser.setContentAreaFilled(true);
-        btnDeleteUser.setBorderPainted(false);
+        JButton btnAddUser = createStyledButton("Thêm Tài khoản", PRIMARY_BTN);
+        JButton btnDeleteUser = createStyledButton("Xóa Tài khoản", DANGER_BTN);
 
         addPanel.add(new JLabel("Mã ID:"));
         addPanel.add(txtId);
@@ -219,6 +294,10 @@ public class MainWindow {
         addPanel.add(btnDeleteUser);
 
         btnAddUser.addActionListener(e -> {
+            Admin admin = dataManager.getCurrentAdmin();
+            if (admin == null)
+                return;
+
             String id = txtId.getText().trim();
             String uName = txtUser.getText().trim();
             String fName = txtName.getText().trim();
@@ -243,19 +322,13 @@ public class MainWindow {
             if ("ADMIN".equals(role)) {
                 newUser = new Admin(id, uName, "123456", fName, email);
             } else if ("LECTURER".equals(role)) {
-                Lecturer l = new Lecturer(id, uName, "123456", fName, email, "CNTT");
-                if (dataManager.getCurrentLecturer() == null)
-                    dataManager.setCurrentLecturer(l);
-                newUser = l;
+                newUser = new Lecturer(id, uName, "123456", fName, email, "CNTT");
             } else {
-                Student s = new Student(id, uName, "123456", fName, email);
-                if (dataManager.getCurrentStudent() == null)
-                    dataManager.setCurrentStudent(s);
-                newUser = s;
+                newUser = new Student(id, uName, "123456", fName, email);
             }
 
-            dataManager.getCurrentAdmin().manageUserAccount();
-            dataManager.getCurrentAdmin().assignRole(newUser, role);
+            admin.manageUserAccount();
+            admin.assignRole(newUser, role);
             dataManager.getUsers().add(newUser);
             dataManager.addLog("Admin đã thêm tài khoản " + uName + " với vai trò " + role);
             refreshAllViews();
@@ -268,6 +341,10 @@ public class MainWindow {
         });
 
         btnDeleteUser.addActionListener(e -> {
+            Admin admin = dataManager.getCurrentAdmin();
+            if (admin == null)
+                return;
+
             int selectedRow = userTable.getSelectedRow();
             if (selectedRow < 0) {
                 JOptionPane.showMessageDialog(mainFrame,
@@ -279,9 +356,8 @@ public class MainWindow {
             String targetUserId = (String) userTableModel.getValueAt(selectedRow, 0);
             String targetFullName = (String) userTableModel.getValueAt(selectedRow, 2);
 
-            if (dataManager.getCurrentAdmin() != null
-                    && dataManager.getCurrentAdmin().getUserId().equalsIgnoreCase(targetUserId)) {
-                JOptionPane.showMessageDialog(mainFrame, "Không thể xóa tài khoản Admin đang đăng nhập quản trị!",
+            if (admin.getUserId().equalsIgnoreCase(targetUserId)) {
+                JOptionPane.showMessageDialog(mainFrame, "Không thể xóa tài khoản Admin đang đăng nhập!",
                         "Từ chối xóa", JOptionPane.ERROR_MESSAGE);
                 return;
             }
@@ -293,7 +369,7 @@ public class MainWindow {
                     JOptionPane.YES_NO_OPTION);
 
             if (confirm == JOptionPane.YES_OPTION) {
-                dataManager.getCurrentAdmin().manageUserAccount();
+                admin.manageUserAccount();
                 boolean deleted = dataManager.deleteUserById(targetUserId);
                 if (deleted) {
                     refreshAllViews();
@@ -322,6 +398,7 @@ public class MainWindow {
     // ==================== MÀN HÌNH 2: CỔNG GIẢNG VIÊN ====================
     private JPanel createLecturerPanel() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(new EmptyBorder(10, 12, 12, 12));
 
         JPanel courseHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
         courseHeader.setBorder(new TitledBorder("1. Quản lý Khóa học"));
@@ -332,7 +409,7 @@ public class MainWindow {
 
         JTextField txtCourseId = new JTextField(7);
         JTextField txtCourseTitle = new JTextField(18);
-        JButton btnCreateCourse = new JButton("Tạo Khóa học Mới");
+        JButton btnCreateCourse = createStyledButton("Tạo Khóa học Mới", PRIMARY_BTN);
 
         courseHeader.add(new JLabel("Khóa học đang chọn:"));
         courseHeader.add(lecCourseCombo);
@@ -343,7 +420,8 @@ public class MainWindow {
         courseHeader.add(btnCreateCourse);
 
         btnCreateCourse.addActionListener(e -> {
-            if (dataManager.getCurrentLecturer() == null)
+            Lecturer lec = dataManager.getCurrentLecturer();
+            if (lec == null)
                 return;
             String cid = txtCourseId.getText().trim();
             String ctitle = txtCourseTitle.getText().trim();
@@ -352,13 +430,9 @@ public class MainWindow {
                         JOptionPane.WARNING_MESSAGE);
                 return;
             }
-            Course c = dataManager.getCurrentLecturer().createCourse(cid, ctitle);
+            Course c = lec.createCourse(cid, ctitle);
             dataManager.getCourses().add(c);
-            if (dataManager.getCurrentStudent() != null) {
-                dataManager.getCurrentStudent().enrollCourse(c);
-            }
-            dataManager.addLog(
-                    "Giảng viên " + dataManager.getCurrentLecturer().getFullName() + " đã tạo khóa học: " + ctitle);
+            dataManager.addLog("Giảng viên " + lec.getFullName() + " đã tạo khóa học: " + ctitle);
             txtCourseId.setText("");
             txtCourseTitle.setText("");
             refreshAllViews();
@@ -382,7 +456,7 @@ public class MainWindow {
         JComboBox<String> lessonTypeCombo = new JComboBox<>(new String[] { "VIDEO", "TEXT", "INTERACTIVE" });
         JTextField txtLessonTitle = new JTextField(12);
         JTextField txtLessonUrl = new JTextField(12);
-        JButton btnAddLesson = new JButton("Đăng Bài học");
+        JButton btnAddLesson = createStyledButton("Đăng Bài học", PRIMARY_BTN);
 
         addLessonForm.add(new JLabel("Loại:"));
         addLessonForm.add(lessonTypeCombo);
@@ -394,8 +468,9 @@ public class MainWindow {
         lessonBox.add(addLessonForm, BorderLayout.SOUTH);
 
         btnAddLesson.addActionListener(e -> {
+            Lecturer lec = dataManager.getCurrentLecturer();
             Course selectedCourse = (Course) lecCourseCombo.getSelectedItem();
-            if (selectedCourse == null || dataManager.getCurrentLecturer() == null)
+            if (selectedCourse == null || lec == null)
                 return;
             String type = (String) lessonTypeCombo.getSelectedItem();
             String title = txtLessonTitle.getText().trim();
@@ -404,7 +479,7 @@ public class MainWindow {
                 JOptionPane.showMessageDialog(mainFrame, "Vui lòng nhập đầy đủ Tiêu đề và Nội dung/URL bài học!");
                 return;
             }
-            dataManager.getCurrentLecturer().createLesson(selectedCourse, type, title, url);
+            lec.createLesson(selectedCourse, type, title, url);
             dataManager.addLog("Giảng viên đã đăng bài học " + title);
             txtLessonTitle.setText("");
             txtLessonUrl.setText("");
@@ -422,20 +497,21 @@ public class MainWindow {
         JComboBox<String> assignTypeCombo = new JComboBox<>(new String[] { "ESSAY", "QUIZ" });
         JTextField txtAssignTitle = new JTextField(14);
         JTextField txtDays = new JTextField("2", 4);
-        JButton btnAddAssign = new JButton("Giao Bài tập");
+        JButton btnAddAssign = createStyledButton("Giao Bài tập", PRIMARY_BTN);
 
         addAssignForm.add(new JLabel("Loại:"));
         addAssignForm.add(assignTypeCombo);
         addAssignForm.add(new JLabel("Tiêu đề:"));
         addAssignForm.add(txtAssignTitle);
-        addAssignForm.add(new JLabel("Hạn nộp sau số ngày:"));
+        addAssignForm.add(new JLabel("Hạn nộp (ngày):"));
         addAssignForm.add(txtDays);
         addAssignForm.add(btnAddAssign);
         assignBox.add(addAssignForm, BorderLayout.SOUTH);
 
         btnAddAssign.addActionListener(e -> {
+            Lecturer lec = dataManager.getCurrentLecturer();
             Course selectedCourse = (Course) lecCourseCombo.getSelectedItem();
-            if (selectedCourse == null || dataManager.getCurrentLecturer() == null)
+            if (selectedCourse == null || lec == null)
                 return;
             String type = (String) assignTypeCombo.getSelectedItem();
             String title = txtAssignTitle.getText().trim();
@@ -446,7 +522,7 @@ public class MainWindow {
             try {
                 int days = Integer.parseInt(txtDays.getText().trim());
                 Date dueDate = new Date(System.currentTimeMillis() + days * 86400000L);
-                dataManager.getCurrentLecturer().createAssignment(selectedCourse, type, title, dueDate);
+                lec.createAssignment(selectedCourse, type, title, dueDate);
                 dataManager.addLog("Giảng viên đã giao bài tập " + title);
                 txtAssignTitle.setText("");
                 refreshAllViews();
@@ -464,7 +540,7 @@ public class MainWindow {
 
         // Khung Chấm điểm Bài nộp
         JPanel rightCol = new JPanel(new BorderLayout(5, 10));
-        rightCol.setBorder(new TitledBorder("4. Chấm điểm Bài nộp"));
+        rightCol.setBorder(new TitledBorder("4. Chấm điểm Bài nộp (theo khóa học đang chọn)"));
 
         submissionTableModel = new DefaultTableModel(
                 new Object[] { "Mã Nộp", "Sinh viên", "Bài tập", "Nội dung làm bài", "Trạng thái", "Điểm", "Nhận xét" },
@@ -482,7 +558,7 @@ public class MainWindow {
 
         JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JTextField txtScore = new JTextField(8);
-        row2.add(new JLabel("Nhập Điểm số từ 0.0 đến 10.0:"));
+        row2.add(new JLabel("Nhập Điểm số (0.0 - 10.0):"));
         row2.add(txtScore);
 
         JPanel row3 = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -491,20 +567,15 @@ public class MainWindow {
         row3.add(txtFeedback);
 
         JPanel row4 = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        JButton btnGrade = new JButton("Lưu Điểm & Gửi Thông báo cho Sinh viên");
-        btnGrade.setFont(new Font("Arial", Font.BOLD, 12));
-        btnGrade.setBackground(new Color(46, 117, 182));
-        btnGrade.setForeground(Color.WHITE);
-        btnGrade.setOpaque(true);
-        btnGrade.setContentAreaFilled(true);
-        btnGrade.setBorderPainted(false);
+        JButton btnGrade = createStyledButton("Lưu Điểm & Gửi Thông báo cho Sinh viên", PRIMARY_BTN);
         row4.add(btnGrade);
 
         btnGrade.addActionListener(e -> {
+            Lecturer lec = dataManager.getCurrentLecturer();
             Submission sub = (Submission) gradeSubCombo.getSelectedItem();
             Course course = (Course) lecCourseCombo.getSelectedItem();
-            if (sub == null || course == null || dataManager.getCurrentLecturer() == null) {
-                JOptionPane.showMessageDialog(mainFrame, "Chưa có bài nộp nào để chấm!");
+            if (sub == null || course == null || lec == null) {
+                JOptionPane.showMessageDialog(mainFrame, "Chưa có bài nộp nào trong khóa học này để chấm!");
                 return;
             }
             try {
@@ -513,7 +584,7 @@ public class MainWindow {
                 if (fb.isEmpty())
                     fb = "Đã chấm điểm";
 
-                dataManager.getCurrentLecturer().gradeSubmission(course, sub, score, fb);
+                lec.gradeSubmission(course, sub, score, fb);
                 dataManager.addLog("Giảng viên đã chấm điểm bài nộp " + sub.getSubmissionId() + ": " + score + " điểm");
                 refreshAllViews();
                 JOptionPane.showMessageDialog(mainFrame, "Chấm điểm thành công! Đã gửi thông báo tới sinh viên.",
@@ -542,14 +613,14 @@ public class MainWindow {
     // ==================== MÀN HÌNH 3: CỔNG SINH VIÊN ====================
     private JPanel createStudentPanel() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(new EmptyBorder(10, 12, 12, 12));
 
-        // 1. Khung Đăng ký khóa học
         JPanel topEnroll = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
         topEnroll.setBorder(new TitledBorder("1. Đăng ký Khóa học"));
 
         stuCourseCombo = new JComboBox<>();
         stuCourseCombo.setPreferredSize(new Dimension(280, 28));
-        JButton btnEnroll = new JButton("Đăng ký Tham gia Khóa học");
+        JButton btnEnroll = createStyledButton("Đăng ký Tham gia Khóa học", PRIMARY_BTN);
 
         topEnroll.add(new JLabel("Chọn khóa học:"));
         topEnroll.add(stuCourseCombo);
@@ -593,14 +664,7 @@ public class MainWindow {
         txtSubContent.setWrapStyleWord(true);
         submitBox.add(new JScrollPane(txtSubContent), BorderLayout.CENTER);
 
-        // Nút Gửi bài nộp
-        JButton btnSubmit = new JButton("Gửi Bài Nộp");
-        btnSubmit.setFont(new Font("Arial", Font.BOLD, 12));
-        btnSubmit.setBackground(new Color(34, 139, 34));
-        btnSubmit.setForeground(Color.WHITE);
-        btnSubmit.setOpaque(true);
-        btnSubmit.setContentAreaFilled(true);
-        btnSubmit.setBorderPainted(false);
+        JButton btnSubmit = createStyledButton("Gửi Bài Nộp", SUCCESS_BTN);
         submitBox.add(btnSubmit, BorderLayout.SOUTH);
 
         btnSubmit.addActionListener(e -> {
@@ -627,6 +691,7 @@ public class MainWindow {
                         JOptionPane.ERROR_MESSAGE);
             }
         });
+
         // 3. Khung Bảng điểm
         JPanel gradesBox = new JPanel(new BorderLayout(5, 5));
         gradesBox.setBorder(new TitledBorder("3. Bảng điểm Cá nhân"));
@@ -647,7 +712,7 @@ public class MainWindow {
         rightCol.add(new JScrollPane(notifList), BorderLayout.CENTER);
 
         JLabel lblHint = new JLabel(
-                "💡 Mọi bài học, bài tập mới hoặc kết quả chấm điểm từ Giảng viên sẽ tự động hiển thị tại đây.");
+                "Mọi bài học, bài tập mới hoặc kết quả chấm điểm từ Giảng viên sẽ tự động hiển thị tại đây.");
         lblHint.setBorder(new EmptyBorder(5, 5, 5, 5));
         rightCol.add(lblHint, BorderLayout.SOUTH);
 
@@ -658,40 +723,23 @@ public class MainWindow {
         return panel;
     }
 
-    // ==================== LÀM MỚI DỮ LIỆU TRÊN TOÀN BỘ GIAO DIỆN
-    // ====================
+    // ==================== LÀM MỚI DỮ LIỆU ====================
     private void refreshAllViews() {
-        // Cập nhật hộp chọn Đổi model.User
-        if (userSwitchCombo != null) {
-            isUpdatingUserCombo = true;
-            User currentSelectedUser = (User) userSwitchCombo.getSelectedItem();
-            userSwitchCombo.removeAllItems();
-            for (User u : dataManager.getUsers()) {
-                userSwitchCombo.addItem(u);
-            }
-            if (currentSelectedUser != null && dataManager.getUsers().contains(currentSelectedUser)) {
-                userSwitchCombo.setSelectedItem(currentSelectedUser);
-            }
-            isUpdatingUserCombo = false;
-        }
-
-        // Cập nhật bảng model.User và System Logs của model.Admin
-        if (userTableModel != null) {
+        if (loggedInUser instanceof Admin && userTableModel != null) {
             userTableModel.setRowCount(0);
             for (User u : dataManager.getUsers()) {
                 userTableModel.addRow(
                         new Object[] { u.getUserId(), u.getUsername(), u.getFullName(), u.getEmail(), u.getRole() });
             }
-        }
-        if (logTextArea != null) {
-            StringBuilder sb = new StringBuilder();
-            for (String log : dataManager.getSystemLogs()) {
-                sb.append(log).append("\n");
+            if (logTextArea != null) {
+                StringBuilder sb = new StringBuilder();
+                for (String log : dataManager.getSystemLogs()) {
+                    sb.append(log).append("\n");
+                }
+                logTextArea.setText(sb.toString());
             }
-            logTextArea.setText(sb.toString());
         }
 
-        // Cập nhật danh sách khóa học
         Course currentSelected = (lecCourseCombo != null) ? (Course) lecCourseCombo.getSelectedItem() : null;
         if (lecCourseCombo != null) {
             lecCourseCombo.removeAllItems();
@@ -702,6 +750,7 @@ public class MainWindow {
                 lecCourseCombo.setSelectedItem(currentSelected);
             }
         }
+
         if (stuCourseCombo != null) {
             stuCourseCombo.removeAllItems();
             for (Course c : dataManager.getCourses()) {
@@ -718,28 +767,33 @@ public class MainWindow {
             return;
         lessonTableModel.setRowCount(0);
         assignmentTableModel.setRowCount(0);
-
-        Course selectedCourse = (Course) lecCourseCombo.getSelectedItem();
-        if (selectedCourse != null) {
-            for (Lesson l : selectedCourse.getLessons()) {
-                lessonTableModel.addRow(new Object[] { l.getLessonId(), l.getLessonType(), l.getTitle(),
-                        l.getDuration() + " phút", l.getResourceInfo() });
-            }
-            for (Assignment a : selectedCourse.getAssignments()) {
-                assignmentTableModel.addRow(new Object[] { a.getAssignmentId(), a.getAssignmentType(), a.getTitle(),
-                        a.getFormattedDueDate() });
-            }
-        }
-
         submissionTableModel.setRowCount(0);
         gradeSubCombo.removeAllItems();
+
+        Course selectedCourse = (Course) lecCourseCombo.getSelectedItem();
+        if (selectedCourse == null)
+            return;
+
+        for (Lesson l : selectedCourse.getLessons()) {
+            lessonTableModel.addRow(new Object[] { l.getLessonId(), l.getLessonType(), l.getTitle(),
+                    l.getDuration() + " phút", l.getResourceInfo() });
+        }
+        for (Assignment a : selectedCourse.getAssignments()) {
+            assignmentTableModel.addRow(new Object[] { a.getAssignmentId(), a.getAssignmentType(), a.getTitle(),
+                    a.getFormattedDueDate() });
+        }
+
+        // Chỉ hiển thị bài nộp thuộc khóa học đang chọn
         for (Submission s : dataManager.getSubmissions()) {
-            String scoreStr = (s.getStatus() == SubmissionStatus.GRADED) ? String.valueOf(s.getScore()) : "Chưa chấm";
-            submissionTableModel.addRow(new Object[] {
-                    s.getSubmissionId(), s.getStudent().getFullName(), s.getAssignment().getTitle(),
-                    s.getContent(), s.getStatus(), scoreStr, s.getFeedback()
-            });
-            gradeSubCombo.addItem(s);
+            if (selectedCourse.getAssignments().contains(s.getAssignment())) {
+                String scoreStr = (s.getStatus() == SubmissionStatus.GRADED) ? String.valueOf(s.getScore())
+                        : "Chưa chấm";
+                submissionTableModel.addRow(new Object[] {
+                        s.getSubmissionId(), s.getStudent().getFullName(), s.getAssignment().getTitle(),
+                        s.getContent(), s.getStatus(), scoreStr, s.getFeedback()
+                });
+                gradeSubCombo.addItem(s);
+            }
         }
     }
 
@@ -773,12 +827,16 @@ public class MainWindow {
         }
     }
 
-    private JButton createNavButton(String text) {
+    private JButton createStyledButton(String text, Color bgColor) {
         JButton btn = new JButton(text);
         btn.setFocusPainted(false);
         btn.setFont(new Font("Arial", Font.BOLD, 12));
-        btn.setBackground(Color.WHITE);
-        btn.setForeground(new Color(31, 78, 121));
+        btn.setBackground(bgColor);
+        btn.setForeground(Color.WHITE);
+        btn.setOpaque(true);
+        btn.setContentAreaFilled(true);
+        btn.setBorderPainted(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
     }
 }

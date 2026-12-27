@@ -32,11 +32,16 @@ public abstract class User {
         return email;
     }
 
-    public String getRole() { 
-        return role; 
+    public String getRole() {
+        return role;
     }
+
+    public String getPassword() {
+        return password;
+    }
+
     public void setRole(String role) {
-        this.role = role; 
+        this.role = role;
     }
 
     public abstract void displayDashboard();
