@@ -3,11 +3,11 @@ package model;
 import java.util.Date;
 
 public class EssayAssignment extends Assignment {
-    private int wordLimit;
+    // private int wordLimit;
 
     public EssayAssignment(String assignmentId, String title, Date dueDate, int wordLimit) {
         super(assignmentId, title, dueDate);
-        this.wordLimit = wordLimit;
+        // this.wordLimit = wordLimit;
     }
 
     @Override
